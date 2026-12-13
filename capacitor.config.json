@@ -1,0 +1,9 @@
+{
+  "appId": "com.techcorner.photostamp",
+  "appName": "Photo Stamp",
+  "webDir": "www",
+  "bundledWebRuntime": false,
+  "android": {
+    "allowMixedContent": true
+  }
+}
