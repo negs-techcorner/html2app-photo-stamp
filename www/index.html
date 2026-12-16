@@ -3,8 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Photo Stamp v.1.28</title>
+<title>Photo Stamp v.1.30</title>
 <style>
+*{-webkit-tap-highlight-color:transparent;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
+input,textarea{-webkit-user-select:text;user-select:text}
+button,label,input[type=range]{touch-action:manipulation}
+button:focus,button:focus-visible{outline:none}
+
 :root{--bg:#f4f5f7;--card:#fff;--ink:#16181d;--mut:#667085;--line:#e4e7ec;--acc:#f5a623;--blue:#1a73e8}
 *{box-sizing:border-box}
 body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;background:var(--bg);color:var(--ink)}
@@ -107,7 +112,7 @@ main>.stack{padding:16px}
 <header>
   <div>Photo <span>Stamp</span></div>
   <div class="hbtn">
-    <div class="appinfo"><i>v.1.28</i></div>
+    <div class="appinfo"><i>v.1.30</i></div>
     <button class="gear" id="openSet" type="button" aria-label="Pengaturan" title="Pengaturan">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
     </button>
@@ -200,8 +205,8 @@ var rafPending=false;
 /* ---------- Peta (tile OSM digambar manual ke canvas) ---------- */
 var tiles=new Map();
 var PROV=[
-  {u:function(z,x,y){return 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/'+z+'/'+y+'/'+x},a:'\u00a9 Esri'},
-  {u:function(z,x,y){return 'https://tile.openstreetmap.org/'+z+'/'+x+'/'+y+'.png'},a:'\u00a9 OpenStreetMap'}
+  {u:function(z,x,y){return 'https://tile.openstreetmap.org/'+z+'/'+x+'/'+y+'.png'},a:'\u00a9 OpenStreetMap'},
+  {u:function(z,x,y){return 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/'+z+'/'+y+'/'+x},a:'\u00a9 Esri'}
 ];
 var provOk=0;
 function loadTile(t,z,x,y,pi){
@@ -216,7 +221,7 @@ function getTile(z,x,y){
   x=((x%n)+n)%n;
   var k=z+'/'+x+'/'+y, t=tiles.get(k);
   if(t&&t.failed&&Date.now()>t.retry){tiles.delete(k);t=null;}
-  if(!t){t={img:null,ok:false,failed:false};tiles.set(k,t);loadTile(t,z,x,y,0);}
+  if(!t){if(tiles.size>300)tiles.clear();t={img:null,ok:false,failed:false};tiles.set(k,t);loadTile(t,z,x,y,0);}
   return t;
 }
 function rr(ctx,x,y,w,h,r){
@@ -234,18 +239,19 @@ function drawMap(ctx,x,y,s,lat,lng,z){
     ctx.fillText('Menunggu lokasi…',x+s/2,y+s/2);
     ctx.restore();return;
   }
-  var k=s/360;                      // peta selalu menampilkan area 360 px dunia
-  var scale=256*Math.pow(2,z);
+  var zt=Math.min(z+1,19),f=Math.pow(2,zt-z),span=360*f;   // tile satu tingkat lebih detail agar tajam
+  var k=s/span;
+  var scale=256*Math.pow(2,zt);
   var cx=(lng+180)/360*scale;
   var sin=Math.sin(lat*Math.PI/180);
   var cy=(0.5-Math.log((1+sin)/(1-sin))/(4*Math.PI))*scale;
-  var left=cx-180, top=cy-180;
+  var left=cx-span/2, top=cy-span/2;
   var anyOk=false,anyFail=false;
   ctx.save();
   ctx.translate(x,y);ctx.scale(k,k);
-  for(var tx=Math.floor(left/256);tx<=Math.floor((left+360)/256);tx++){
-    for(var ty=Math.floor(top/256);ty<=Math.floor((top+360)/256);ty++){
-      var t=getTile(z,tx,ty);
+  for(var tx=Math.floor(left/256);tx<=Math.floor((left+span)/256);tx++){
+    for(var ty=Math.floor(top/256);ty<=Math.floor((top+span)/256);ty++){
+      var t=getTile(zt,tx,ty);
       if(t&&t.ok){ctx.drawImage(t.img,tx*256-left,ty*256-top,256.5,256.5);anyOk=true;}else if(t&&t.failed)anyFail=true;
     }
   }
@@ -491,7 +497,7 @@ function startCam(){
     state.camFailed=true;$('camMsg').textContent='Kamera langsung tidak didukung di sini. Tekan tombol tengah untuk mencoba lagi.';updateCamUI();schedule();return;
   }
   var my=++camReq;
-  navigator.mediaDevices.getUserMedia({video:Object.assign(camDevice?{deviceId:{exact:camDevice}}:{facingMode:{ideal:facing}},{width:{ideal:2560},height:{ideal:1920}}),audio:false}).then(function(st){
+  navigator.mediaDevices.getUserMedia({video:Object.assign(camDevice?{deviceId:{exact:camDevice}}:{facingMode:{ideal:facing}},{width:{ideal:1920},height:{ideal:1080},frameRate:{ideal:60}}),audio:false}).then(function(st){
     if(my!==camReq){st.getTracks().forEach(function(t){t.stop()});return;}
     stopCam();stream=st;video.srcObject=st;
     var p=video.play();if(p&&p.catch)p.catch(function(){});
