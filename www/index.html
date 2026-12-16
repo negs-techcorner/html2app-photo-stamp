@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Photo Stamp v.1.25</title>
+<title>Photo Stamp v.1.27</title>
 <style>
 :root{--bg:#f4f5f7;--card:#fff;--ink:#16181d;--mut:#667085;--line:#e4e7ec;--acc:#f5a623;--blue:#1a73e8}
 *{box-sizing:border-box}
@@ -105,7 +105,7 @@ main>.stack{padding:16px}
 <header>
   <div>Photo <span>Stamp</span></div>
   <div class="hbtn">
-    <div class="appinfo"><i>v.1.25</i></div>
+    <div class="appinfo"><i>v.1.27</i></div>
     <button class="gear" id="openSet" type="button" aria-label="Pengaturan" title="Pengaturan">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
     </button>
@@ -151,7 +151,7 @@ main>.stack{padding:16px}
     <div class="card stack">
       <h2>Tampilan stempel</h2>
       <label class="chk"><input type="checkbox" id="showCoord" checked> Tampilkan koordinat GPS</label>
-      <label class="chk"><input type="checkbox" id="showMap"> Tampilkan peta</label>
+      <label class="chk"><input type="checkbox" id="showMap" checked> Tampilkan peta</label>
       <div>
         <label for="zoom">Zoom peta: <b id="zoomVal">17</b></label>
         <input type="range" id="zoom" min="13" max="19" value="17">
@@ -181,12 +181,12 @@ var $=function(id){return document.getElementById(id)};
 var RES={lite:{f:0.25,q:0.85},normal:{f:0.5,q:0.9},med:{f:0.75,q:0.92},high:{f:1,q:0.95}};
 // sisi terpanjang pada resolusi penuh (dari foto, atau dari kamera yang aktif)
 function baseSize(){
-  if(state.img)return {w:state.img.naturalWidth,h:state.img.naturalHeight};
+  if(state.img)return {w:state.img.naturalWidth||state.img.width,h:state.img.naturalHeight||state.img.height};
   if(state.cam&&video.videoWidth){var c=camCrop();return {w:c.w,h:c.h};}
   return null;
 }
 function resPx(k){var b=baseSize();return b?Math.round(Math.max(b.w,b.h)*RES[k].f):1600;}
-var state={cam:false,camFailed:false,capTime:null,res:'normal',img:null,lat:null,lng:null,acc:null,addr:'',addrEdited:false,showTime:true,zoom:17,showMap:false,showCoord:true,follow:true,lastGeo:null};
+var state={cam:false,camFailed:false,capTime:null,res:'normal',img:null,lat:null,lng:null,acc:null,addr:'',addrEdited:false,showTime:true,zoom:17,showMap:true,showCoord:true,follow:true,lastGeo:null};
 var pad2=function(n){return String(n).padStart(2,'0')};
 function curTime(){return state.capTime||new Date();}
 var video=document.createElement('video');
@@ -207,7 +207,7 @@ var provOk=0;
 function loadTile(t,z,x,y,pi){
   var im=new Image();im.crossOrigin='anonymous';
   im.onload=function(){t.img=im;t.ok=true;provOk=pi;schedule();};
-  im.onerror=function(){if(pi+1<PROV.length)loadTile(t,z,x,y,pi+1);else{t.failed=true;schedule();}};
+  im.onerror=function(){if(pi+1<PROV.length)loadTile(t,z,x,y,pi+1);else{t.failed=true;t.retry=Date.now()+5000;schedule();}};
   im.src=PROV[pi].u(z,x,y);
 }
 function getTile(z,x,y){
@@ -215,6 +215,7 @@ function getTile(z,x,y){
   if(y<0||y>=n)return null;
   x=((x%n)+n)%n;
   var k=z+'/'+x+'/'+y, t=tiles.get(k);
+  if(t&&t.failed&&Date.now()>t.retry){tiles.delete(k);t=null;}
   if(!t){t={img:null,ok:false,failed:false};tiles.set(k,t);loadTile(t,z,x,y,0);}
   return t;
 }
@@ -298,7 +299,7 @@ function camCrop(){
 }
 function render(c,maxDim){
   var W,H,im=state.img,iw,ih,cr=null;
-  if(im){iw=im.naturalWidth;ih=im.naturalHeight;}
+  if(im){iw=im.naturalWidth||im.width;ih=im.naturalHeight||im.height;}
   else if(state.cam&&video.videoWidth){im=video;cr=camCrop();iw=cr.w;ih=cr.h;}
   if(im){
     var sc=Math.min(1,maxDim/Math.max(iw,ih));
@@ -354,6 +355,10 @@ function render(c,maxDim){
   ctx.fillStyle='#fff';
 
   if(state.showTime){
+  ctx.font='500 '+timeSize+'px '+FONT;var tw0=ctx.measureText(timeStr).width;
+  ctx.font='500 '+dateSize+'px '+FONT;var dw0=Math.max(ctx.measureText(dateStr).width,ctx.measureText(dayStr).width);
+  var tot0=tw0+timeSize*0.4+Math.max(2,W*0.004)+dw0;
+  if(tot0>maxW){var fz=maxW/tot0;timeSize*=fz;dateSize*=fz;}   // muat di samping peta
   ctx.font='500 '+timeSize+'px '+FONT;
   var tw=ctx.measureText(timeStr).width;
   ctx.fillText(timeStr,textX,timeBase);
@@ -373,7 +378,7 @@ function render(c,maxDim){
   if(coordStr){ctx.font='400 '+coordSize+'px '+FONT;ctx.fillStyle='rgba(255,255,255,.88)';ctx.fillText(coordStr,textX,addrTop+lines.length*lineH+coordSize*1.2);}
   ctx.shadowColor='transparent';
 }
-function draw(){render(preview,1100);}
+function draw(){render(preview,800);}
 function schedule(){
   if(rafPending)return;rafPending=true;
   requestAnimationFrame(function(){rafPending=false;draw();});
@@ -436,40 +441,44 @@ $('showMap').addEventListener('change',function(e){state.showMap=e.target.checke
 $('zoom').addEventListener('input',function(e){state.zoom=+e.target.value;$('zoomVal').textContent=e.target.value;schedule();});
 
 /* ---------- Ekspor ---------- */
-function exportBlob(){
-  return new Promise(function(res,rej){
-    try{
-      var c=document.createElement('canvas');render(c,resPx(state.res));
-      c.toBlob(function(b){b?res(b):rej(new Error('gagal'))},'image/jpeg',RES[state.res].q);
-    }catch(e){rej(e);}
-  });
-}
 function fileName(){
   var d=curTime();
   return 'foto-'+d.getFullYear()+pad2(d.getMonth()+1)+pad2(d.getDate())+'-'+pad2(d.getHours())+pad2(d.getMinutes())+pad2(d.getSeconds())+'.jpg';
 }
 function toB64(b){return new Promise(function(ok){var f=new FileReader();f.onload=function(){ok(f.result.split(',')[1])};f.readAsDataURL(b);});}
-function autoSave(){
-  if(isFake())return;
-  var msg=$('camMsg'),name=fileName();
-  msg.textContent='Menyimpan foto\u2026';
-  exportBlob().then(function(b){
-    if(window.Android)return toB64(b).then(function(d){msg.textContent=window.Android.save(d,name)?'Tersimpan di galeri, folder PhotoStamp.':'Gagal menyimpan foto.';});
-    var a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=name;
-    document.body.appendChild(a);a.click();a.remove();
-    setTimeout(function(){URL.revokeObjectURL(a.href)},4000);
-    msg.textContent='Foto diunduh: '+name;
-  }).catch(function(){msg.textContent='Gagal menyimpan foto. Periksa internet (untuk peta), lalu jepret ulang.';});
+var saveChain=Promise.resolve();
+function saveOut(out,name,q){
+  var msg=$('camMsg');
+  saveChain=saveChain.then(function(){
+    return new Promise(function(res){
+      out.toBlob(function(b){
+        if(!b){msg.textContent='Gagal menyimpan foto.';return res();}
+        if(window.Android){
+          toB64(b).then(function(d){msg.textContent=window.Android.save(d,name)?'Tersimpan: '+name:'Gagal menyimpan foto.';res();});
+        }else{
+          var a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=name;
+          document.body.appendChild(a);a.click();a.remove();
+          setTimeout(function(){URL.revokeObjectURL(a.href)},4000);
+          msg.textContent='Tersimpan: '+name;res();
+        }
+      },'image/jpeg',q);
+    });
+  });
 }
 
 /* ---------- Kamera langsung ---------- */
 function updateCamUI(){
-  var retake=!state.cam&&(state.img||state.camFailed);
+  var retake=!state.cam&&state.camFailed;
   $('btnCam').classList.toggle('retake',!!retake);
   $('zm').classList.toggle('off',!!state.img);
   $('btnCam').setAttribute('aria-label',state.cam?'Jepret':'Buka kamera');
 }
-function camLoop(){if(!state.cam)return;draw();requestAnimationFrame(camLoop);}
+var loopOn=false,lastF=0;
+function camLoop(ts){
+  if(!state.cam){loopOn=false;return;}
+  requestAnimationFrame(camLoop);
+  if(ts-lastF<66)return;lastF=ts;draw();
+}
 function stopCam(){
   camReq++;
   if(stream){stream.getTracks().forEach(function(t){t.stop()});stream=null;}
@@ -481,12 +490,12 @@ function startCam(){
     state.camFailed=true;$('camMsg').textContent='Kamera langsung tidak didukung di sini. Tekan tombol tengah untuk mencoba lagi.';updateCamUI();schedule();return;
   }
   var my=++camReq;
-  navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:facing},width:{ideal:4096},height:{ideal:3072}},audio:false}).then(function(st){
+  navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:facing},width:{ideal:2560},height:{ideal:1920}},audio:false}).then(function(st){
     if(my!==camReq){st.getTracks().forEach(function(t){t.stop()});return;}
     stopCam();stream=st;video.srcObject=st;
     var p=video.play();if(p&&p.catch)p.catch(function(){});
     state.cam=true;state.camFailed=false;state.img=null;state.capTime=null;
-    updateCamUI();updateResInfo();camLoop();
+    updateCamUI();updateResInfo();if(!loopOn){loopOn=true;camLoop();}
   }).catch(function(e){
     if(my!==camReq)return;
     state.camFailed=true;
@@ -498,17 +507,18 @@ var capturing=false;
 function capture(){
   if(!state.cam||!video.videoWidth||capturing)return;
   capturing=true;
-  var c=document.createElement('canvas');var cr=camCrop();c.width=cr.w;c.height=cr.h;
-  var cx=c.getContext('2d');if(facing==='user'){cx.translate(cr.w,0);cx.scale(-1,1);}
-  cx.drawImage(video,cr.x,cr.y,cr.w,cr.h,0,0,cr.w,cr.h);
-  var t=new Date();
-  c.toBlob(function(b){
-    capturing=false;
-    if(!b)return;
-    var im=new Image();
-    im.onload=function(){stopCam();state.capTime=t;state.img=im;updateResInfo();updateCamUI();schedule();autoSave();};
-    im.src=URL.createObjectURL(b);
-  },'image/jpeg',0.95);
+  try{
+    var t=new Date(),cr=camCrop(),c=document.createElement('canvas');
+    c.width=cr.w;c.height=cr.h;
+    var cx=c.getContext('2d');if(facing==='user'){cx.translate(cr.w,0);cx.scale(-1,1);}
+    cx.drawImage(video,cr.x,cr.y,cr.w,cr.h,0,0,cr.w,cr.h);
+    var out=document.createElement('canvas');
+    state.img=c;state.capTime=t;               // stempel memakai bingkai & jam saat jepret
+    var name=fileName();
+    render(out,resPx(state.res));
+    saveOut(out,name,RES[state.res].q);
+  }catch(e){$('camMsg').textContent='Gagal menyimpan foto.';}
+  finally{state.img=null;state.capTime=null;capturing=false;}
 }
 ['btnCam','btnGal','btnFlip'].forEach(function(id){
   var el=$(id),t;
@@ -537,6 +547,9 @@ $('flOpts').addEventListener('click',function(e){
   $('fl').classList.remove('m-auto','m-on');if(m!=='off')$('fl').classList.add('m-'+m);
   $('flBtn').setAttribute('aria-label','Flash: '+e.target.textContent);
   clearTimeout(flTimer);flTimer=setTimeout(function(){flOpen(false);},900);
+  camSettings().then(function(){
+    if(m==='on'&&!torchCap())$('camMsg').textContent='Flash tidak tersedia di kamera ini.';
+  });
 });
 function isDark(){
   var c=document.createElement('canvas');c.width=c.height=24;
@@ -551,16 +564,30 @@ function isFake(){
   return f;
 }
 setInterval(isFake,3000);
+function curTrack(){return stream&&stream.getVideoTracks()[0];}
+function torchCap(){var t=curTrack();return !!(t&&t.getCapabilities&&t.getCapabilities().torch);}
+// Zoom dan lampu harus diterapkan bersamaan (setiap applyConstraints mengganti set sebelumnya)
+function camSettings(forceTorch){
+  var t=curTrack();if(!t)return Promise.resolve(false);
+  var o={},tc=torchCap();
+  if(hwZoom!==null)o.zoom=hwZoom;
+  if(tc)o.torch=!!(forceTorch||flashMode==='on');
+  if(!Object.keys(o).length)return Promise.resolve(true);
+  return t.applyConstraints({advanced:[o]}).then(function(){return true;},function(){
+    if(tc&&o.zoom!==undefined)return t.applyConstraints({advanced:[{torch:o.torch}]}).then(function(){return true;},function(){return false;});
+    return false;
+  });
+}
 function shoot(){
   if(capturing||isFake())return;
-  var t=stream&&stream.getVideoTracks()[0];
-  if(!t||flashMode==='off'||(flashMode==='auto'&&!isDark())){capture();return;}
-  if(!(t.getCapabilities&&t.getCapabilities().torch)){
-    capture();if(flashMode==='on')$('camMsg').textContent='Flash tidak tersedia di kamera ini.';return;
+  if(!curTrack()||flashMode==='off'||flashMode==='on'||!torchCap()||!isDark()){
+    if(flashMode==='on'&&!torchCap())$('camMsg').textContent='Flash tidak tersedia di kamera ini.';
+    capture();return;                         // mode On: lampu sudah menyala sejak dipilih
   }
-  capturing=true;
-  function torch(v){var o={torch:v};if(hwZoom!==null)o.zoom=hwZoom;return t.applyConstraints({advanced:[o]}).catch(function(){});}
-  torch(true).then(function(){setTimeout(function(){capturing=false;capture();torch(false);},700);});
+  capturing=true;                             // mode Auto & gelap: nyalakan sesaat
+  camSettings(true).then(function(){
+    setTimeout(function(){capturing=false;capture();camSettings();},600);
+  });
 }
 function markZoom(){[].forEach.call($('zm').children,function(b){b.classList.toggle('sel',+b.getAttribute('data-z')===camZoom);});}
 var wideZ=null;
@@ -580,10 +607,15 @@ function setCamZoom(z){
     camZoom=z;digZoom=z;markZoom();schedule();
   }
   if(c&&z>=c.min&&z<=c.max){
-    t.applyConstraints({advanced:[{zoom:z}]}).then(function(){camZoom=z;hwZoom=z;digZoom=1;markZoom();schedule();}).catch(digital);
+    var prev=hwZoom;hwZoom=z;
+    camSettings().then(function(ok){
+      if(ok){camZoom=z;digZoom=1;markZoom();schedule();}
+      else{hwZoom=prev;digital();}
+    });
   }else{
-    if(c&&c.min<=1)t.applyConstraints({advanced:[{zoom:1}]}).catch(function(){});
+    var wasHw=hwZoom!==null;
     digital();
+    if(wasHw)camSettings();
   }
 }
 video.addEventListener('loadedmetadata',function(){fitWide();setCamZoom(camZoom);});
@@ -644,6 +676,18 @@ document.addEventListener('visibilitychange',function(){
   if(document.hidden){resumeCam=!state.img&&!state.camFailed;stopCam();updateCamUI();}
   else if(resumeCam&&!state.img)startCam();
 });
+
+/* ---------- Simpan pengaturan ---------- */
+(function(){
+  try{var o=JSON.parse(localStorage.getItem('photostamp.set')||'{}');
+    if(o.m!==undefined)state.showMap=!!o.m;if(o.z)state.zoom=+o.z;
+    if(o.t!==undefined)state.showTime=!!o.t;if(o.c!==undefined)state.showCoord=!!o.c;}catch(e){}
+  $('showMap').checked=state.showMap;$('showTime').checked=state.showTime;$('showCoord').checked=state.showCoord;
+  $('zoom').value=state.zoom;$('zoomVal').textContent=state.zoom;
+  function save(){try{localStorage.setItem('photostamp.set',JSON.stringify({m:state.showMap,z:state.zoom,t:state.showTime,c:state.showCoord}))}catch(e){}}
+  ['showMap','showTime','showCoord'].forEach(function(id){$(id).addEventListener('change',save);});
+  $('zoom').addEventListener('input',save);
+})();
 
 /* ---------- Mulai ---------- */
 updateCamUI();
