@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Photo Stamp v.1.30</title>
+<title>Photo Stamp v.1.31</title>
 <style>
 *{-webkit-tap-highlight-color:transparent;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
 input,textarea{-webkit-user-select:text;user-select:text}
@@ -106,13 +106,22 @@ main>.stack{padding:16px}
 .zm button.sel{background:rgba(0,0,0,.7);color:#f5a623;transform:scale(1.08)}
 .zm button:active{transform:scale(.86)}
 .zm.off{display:none}
+.dbody .card{margin:0}
+.dbody .card.stack{gap:14px}
+.field{display:grid;gap:6px}
+.field label{margin:0}
+.opts{display:grid;gap:2px}
+.opts .chk{padding:9px 2px}
+.opts .chk+.chk{border-top:1px solid var(--line)}
+.field.off{opacity:.45}
+.dbody{padding:16px 16px 28px}
 </style>
 </head>
 <body>
 <header>
   <div>Photo <span>Stamp</span></div>
   <div class="hbtn">
-    <div class="appinfo"><i>v.1.30</i></div>
+    <div class="appinfo"><i>v.1.31</i></div>
     <button class="gear" id="openSet" type="button" aria-label="Pengaturan" title="Pengaturan">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
     </button>
@@ -150,16 +159,17 @@ main>.stack{padding:16px}
     </div>
 
     <div class="card stack">
-      <h2>Waktu</h2>
-      <label class="chk"><input type="checkbox" id="showTime" checked> Tampilkan waktu</label>
-    </div>
-    </div>
-
-    <div class="card stack">
       <h2>Tampilan stempel</h2>
-      <label class="chk"><input type="checkbox" id="showCoord" checked> Tampilkan koordinat GPS</label>
-      <label class="chk"><input type="checkbox" id="showMap" checked> Tampilkan peta</label>
-      <div>
+      <div class="field">
+        <label for="place">Keterangan tempat</label>
+        <input type="text" id="place" maxlength="60" placeholder="Contoh: Gudang A" autocomplete="off">
+      </div>
+      <div class="opts">
+        <label class="chk"><input type="checkbox" id="showTime" checked> Tampilkan waktu</label>
+        <label class="chk"><input type="checkbox" id="showCoord" checked> Tampilkan koordinat GPS</label>
+        <label class="chk"><input type="checkbox" id="showMap" checked> Tampilkan peta</label>
+      </div>
+      <div class="field" id="zoomBox">
         <label for="zoom">Zoom peta: <b id="zoomVal">17</b></label>
         <input type="range" id="zoom" min="13" max="19" value="17">
       </div>
@@ -193,7 +203,7 @@ function baseSize(){
   return null;
 }
 function resPx(k){var b=baseSize();return b?Math.round(Math.max(b.w,b.h)*RES[k].f):1600;}
-var state={cam:false,camFailed:false,capTime:null,res:'normal',img:null,lat:null,lng:null,acc:null,addr:'',addrEdited:false,showTime:true,zoom:17,showMap:true,showCoord:true,follow:true,lastGeo:null};
+var state={cam:false,camFailed:false,capTime:null,res:'normal',img:null,lat:null,lng:null,acc:null,addr:'',addrEdited:false,showTime:true,zoom:17,showMap:true,place:'',showCoord:true,follow:true,lastGeo:null};
 var pad2=function(n){return String(n).padStart(2,'0')};
 function curTime(){return state.capTime||new Date();}
 var video=document.getElementById('vid');
@@ -333,7 +343,7 @@ function render(c,maxDim,overlayOnly){
   var bottom=H-pad;
 
   // gradasi gelap tipis agar teks terbaca
-  var gh=Math.max(mapS,W*0.26)+pad*2.5;
+  var gh=Math.max(mapS,W*0.26+(state.place?W*0.06:0))+pad*2.5;
   var gr=ctx.createLinearGradient(0,H-gh,0,H);
   gr.addColorStop(0,'rgba(0,0,0,0)');gr.addColorStop(1,'rgba(0,0,0,.6)');
   ctx.fillStyle=gr;ctx.fillRect(0,H-gh,W,gh);
@@ -357,9 +367,16 @@ function render(c,maxDim,overlayOnly){
   var coordSize=addrSize*0.74,coordH=coordStr?coordSize*1.55:0;
   var addrH=lines.length*lineH+coordH;
   var addrTop=bottom-addrH;
-  var timeBase=addrTop-((lines.length||coordStr)?addrSize*0.7:0);
+  var placeSize=addrSize*1.12,placeLH=placeSize*1.28;
+  ctx.font='600 '+placeSize+'px '+FONT;
+  var pl=(state.place||'').trim()?wrap(ctx,state.place.trim(),maxW,2):[];
+  var placeH=pl.length*placeLH;
+  var placeTop=addrTop-((lines.length||coordStr)?addrSize*0.35:0)-placeH;
+  var timeBase=pl.length?placeTop-addrSize*0.45:addrTop-((lines.length||coordStr)?addrSize*0.7:0);
   ctx.shadowColor='rgba(0,0,0,.65)';ctx.shadowBlur=W*0.007;ctx.shadowOffsetX=W*0.0015;ctx.shadowOffsetY=W*0.0015;
   ctx.fillStyle='#fff';
+  ctx.font='600 '+placeSize+'px '+FONT;
+  for(var pi2=0;pi2<pl.length;pi2++)ctx.fillText(pl[pi2],textX,placeTop+(pi2+1)*placeLH-placeLH*0.24);
 
   if(state.showTime){
   ctx.font='500 '+timeSize+'px '+FONT;var tw0=ctx.measureText(timeStr).width;
@@ -708,11 +725,13 @@ document.addEventListener('visibilitychange',function(){
 (function(){
   try{var o=JSON.parse(localStorage.getItem('photostamp.set')||'{}');
     if(o.m!==undefined)state.showMap=!!o.m;if(o.z)state.zoom=+o.z;
-    if(o.t!==undefined)state.showTime=!!o.t;if(o.c!==undefined)state.showCoord=!!o.c;}catch(e){}
+    if(typeof o.p==='string')state.place=o.p.slice(0,60);if(o.t!==undefined)state.showTime=!!o.t;if(o.c!==undefined)state.showCoord=!!o.c;}catch(e){}
   $('showMap').checked=state.showMap;$('showTime').checked=state.showTime;$('showCoord').checked=state.showCoord;
-  $('zoom').value=state.zoom;$('zoomVal').textContent=state.zoom;
-  function save(){try{localStorage.setItem('photostamp.set',JSON.stringify({m:state.showMap,z:state.zoom,t:state.showTime,c:state.showCoord}))}catch(e){}}
-  ['showMap','showTime','showCoord'].forEach(function(id){$(id).addEventListener('change',save);});
+  $('zoom').value=state.zoom;$('zoomVal').textContent=state.zoom;$('place').value=state.place;
+  function zb(){$('zoom').disabled=!state.showMap;$('zoomBox').classList.toggle('off',!state.showMap);}zb();
+  function save(){try{localStorage.setItem('photostamp.set',JSON.stringify({m:state.showMap,z:state.zoom,t:state.showTime,c:state.showCoord,p:state.place}))}catch(e){}}
+  ['showMap','showTime','showCoord'].forEach(function(id){$(id).addEventListener('change',function(){zb();save();});});
+  $('place').addEventListener('input',function(e){state.place=e.target.value;save();schedule();});
   $('zoom').addEventListener('input',save);
 })();
 
