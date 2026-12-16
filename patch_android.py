@@ -143,7 +143,7 @@ public class MainActivity extends BridgeActivity {
     private void watchMock() {
         if (watching || checkSelfPermission("android.permission.ACCESS_FINE_LOCATION") != PackageManager.PERMISSION_GRANTED) return;
         LocationManager lm = (LocationManager) getSystemService(LOCATION_SERVICE);
-        for (String p : lm.getProviders(true)) lm.requestLocationUpdates(p, 1000, 0, mockListener, Looper.getMainLooper());
+        for (String p : lm.getProviders(true)) lm.requestLocationUpdates(p, 5000, 0, mockListener, Looper.getMainLooper());
         watching = true;
     }
 
