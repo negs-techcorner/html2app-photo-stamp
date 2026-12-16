@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Photo Stamp v.1.27</title>
+<title>Photo Stamp v.1.28</title>
 <style>
 :root{--bg:#f4f5f7;--card:#fff;--ink:#16181d;--mut:#667085;--line:#e4e7ec;--acc:#f5a623;--blue:#1a73e8}
 *{box-sizing:border-box}
@@ -55,7 +55,9 @@ input[type=range]{width:100%}
 .drawer:not(.open){box-shadow:none}
 main{display:block;padding:0;max-width:none}
 .camview{height:calc(100vh - var(--hh,80px));height:calc(100dvh - var(--hh,80px));display:flex;flex-direction:column}
-.camview #preview{flex:1 1 0;min-height:0;width:100%;height:100%;max-width:none;border-radius:0;object-fit:contain;background:#000}
+.stage{position:relative;flex:1 1 0;min-height:0;background:#000;overflow:hidden}
+.stage video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;visibility:hidden;transform-origin:center}
+.camview #preview{position:absolute;inset:0;width:100%;height:100%;max-width:none;border-radius:0;background:transparent;margin:0}
 .camview{position:relative;background:#000}
 .cambar{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;padding:7px 24px}
 .ibtn{width:48px;height:48px;border-radius:50%;padding:0;display:grid;place-items:center;background:#222;color:#fff;justify-self:start}
@@ -105,7 +107,7 @@ main>.stack{padding:16px}
 <header>
   <div>Photo <span>Stamp</span></div>
   <div class="hbtn">
-    <div class="appinfo"><i>v.1.27</i></div>
+    <div class="appinfo"><i>v.1.28</i></div>
     <button class="gear" id="openSet" type="button" aria-label="Pengaturan" title="Pengaturan">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
     </button>
@@ -113,7 +115,7 @@ main>.stack{padding:16px}
 </header>
 <main>
   <section class="camview">
-    <canvas id="preview"></canvas>
+    <div class="stage"><video id="vid" playsinline muted autoplay></video><canvas id="preview"></canvas></div>
     <div class="flash" id="flash"></div>
     <div class="fl" id="fl">
       <button type="button" class="flbtn" id="flBtn" aria-label="Flash: Off" aria-expanded="false"><svg viewBox="0 0 28 24"><path d="M20 3l-8 11h6l-1 7 8-11h-6z"/><path class="mOff" d="M3 16.5l5 5M8 16.5l-5 5"/><path class="mAuto" d="M2.5 22L5.5 15.5l3 6.5M3.6 19.6h3.8"/><path class="mOn" d="M2 19l2.5 2.5 4.5-5.5"/></svg></button>
@@ -189,11 +191,9 @@ function resPx(k){var b=baseSize();return b?Math.round(Math.max(b.w,b.h)*RES[k].
 var state={cam:false,camFailed:false,capTime:null,res:'normal',img:null,lat:null,lng:null,acc:null,addr:'',addrEdited:false,showTime:true,zoom:17,showMap:true,showCoord:true,follow:true,lastGeo:null};
 var pad2=function(n){return String(n).padStart(2,'0')};
 function curTime(){return state.capTime||new Date();}
-var video=document.createElement('video');
-video.setAttribute('playsinline','');video.muted=true;
-video.style.cssText='position:fixed;left:0;top:0;width:1px;height:1px;opacity:0;pointer-events:none';
-document.body.appendChild(video);
-var facing='environment',stream=null,camReq=0,resumeCam=false;
+var video=document.getElementById('vid');
+video.muted=true;
+var camDevice=null,wideDev=null,facing='environment',stream=null,camReq=0,resumeCam=false;
 var preview=$('preview');
 var rafPending=false;
 
@@ -297,18 +297,19 @@ function camCrop(){
   sw=Math.round(sw/digZoom);sh=Math.round(sh/digZoom);
   return {x:(vw-sw)/2,y:(vh-sh)/2,w:sw,h:sh};
 }
-function render(c,maxDim){
+function render(c,maxDim,overlayOnly){
   var W,H,im=state.img,iw,ih,cr=null;
-  if(im){iw=im.naturalWidth||im.width;ih=im.naturalHeight||im.height;}
+  if(overlayOnly)im=null;
+  else if(im){iw=im.naturalWidth||im.width;ih=im.naturalHeight||im.height;}
   else if(state.cam&&video.videoWidth){im=video;cr=camCrop();iw=cr.w;ih=cr.h;}
   if(im){
     var sc=Math.min(1,maxDim/Math.max(iw,ih));
     W=Math.round(iw*sc);H=Math.round(ih*sc);
-  }else{var pv=$('preview');W=900;H=pv.clientWidth?Math.round(900*pv.clientHeight/pv.clientWidth):1200;}
+  }else{var pv=$('preview');W=overlayOnly?800:900;H=pv.clientWidth?Math.round(W*pv.clientHeight/pv.clientWidth):1200;}
   c.width=W;c.height=H;
   var ctx=c.getContext('2d');
   if(im){if(cr){ctx.save();if(facing==='user'){ctx.translate(W,0);ctx.scale(-1,1);}ctx.drawImage(im,cr.x,cr.y,cr.w,cr.h,0,0,W,H);ctx.restore();}else ctx.drawImage(im,0,0,W,H);}
-  else{
+  else if(!overlayOnly){
     var g=ctx.createLinearGradient(0,0,W,H);g.addColorStop(0,'#3a3f47');g.addColorStop(1,'#1d2026');
     ctx.fillStyle=g;ctx.fillRect(0,0,W,H);
     ctx.fillStyle='rgba(255,255,255,.35)';ctx.font='600 '+(W*0.04)+'px '+FONT;ctx.textAlign='center';ctx.textBaseline='middle';
@@ -378,7 +379,13 @@ function render(c,maxDim){
   if(coordStr){ctx.font='400 '+coordSize+'px '+FONT;ctx.fillStyle='rgba(255,255,255,.88)';ctx.fillText(coordStr,textX,addrTop+lines.length*lineH+coordSize*1.2);}
   ctx.shadowColor='transparent';
 }
-function draw(){render(preview,800);}
+function vidXf(){video.style.transform='scale('+(facing==='user'?-digZoom:digZoom)+','+digZoom+')';}
+function draw(){
+  var live=!!(state.cam&&video.videoWidth);
+  video.style.visibility=live?'visible':'hidden';
+  vidXf();
+  render(preview,800,live);
+}
 function schedule(){
   if(rafPending)return;rafPending=true;
   requestAnimationFrame(function(){rafPending=false;draw();});
@@ -473,12 +480,6 @@ function updateCamUI(){
   $('zm').classList.toggle('off',!!state.img);
   $('btnCam').setAttribute('aria-label',state.cam?'Jepret':'Buka kamera');
 }
-var loopOn=false,lastF=0;
-function camLoop(ts){
-  if(!state.cam){loopOn=false;return;}
-  requestAnimationFrame(camLoop);
-  if(ts-lastF<66)return;lastF=ts;draw();
-}
 function stopCam(){
   camReq++;
   if(stream){stream.getTracks().forEach(function(t){t.stop()});stream=null;}
@@ -490,14 +491,16 @@ function startCam(){
     state.camFailed=true;$('camMsg').textContent='Kamera langsung tidak didukung di sini. Tekan tombol tengah untuk mencoba lagi.';updateCamUI();schedule();return;
   }
   var my=++camReq;
-  navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:facing},width:{ideal:2560},height:{ideal:1920}},audio:false}).then(function(st){
+  navigator.mediaDevices.getUserMedia({video:Object.assign(camDevice?{deviceId:{exact:camDevice}}:{facingMode:{ideal:facing}},{width:{ideal:2560},height:{ideal:1920}}),audio:false}).then(function(st){
     if(my!==camReq){st.getTracks().forEach(function(t){t.stop()});return;}
     stopCam();stream=st;video.srcObject=st;
     var p=video.play();if(p&&p.catch)p.catch(function(){});
+    findWide(st);
     state.cam=true;state.camFailed=false;state.img=null;state.capTime=null;
-    updateCamUI();updateResInfo();if(!loopOn){loopOn=true;camLoop();}
+    updateCamUI();updateResInfo();schedule();
   }).catch(function(e){
     if(my!==camReq)return;
+    if(camDevice){camDevice=null;camZoom=1;markZoom();startCam();return;}
     state.camFailed=true;
     $('camMsg').textContent='['+((e&&e.name)||'error')+'] Izin kamera ditolak atau kamera tidak tersedia. Tekan tombol tengah untuk mencoba lagi.';
     updateCamUI();schedule();
@@ -531,7 +534,7 @@ function capture(){
 $('btnFlip').addEventListener('click',function(){
   if(capturing)return;
   facing=facing==='user'?'environment':'user';
-  camZoom=1;digZoom=1;hwZoom=null;markZoom();
+  camZoom=1;digZoom=1;hwZoom=null;camDevice=null;wideDev=null;markZoom();fitWide();
   stopCam();state.img=null;state.capTime=null;updateCamUI();schedule();startCam();
 });
 var flashMode='off',flTimer;
@@ -589,16 +592,34 @@ function shoot(){
     setTimeout(function(){capturing=false;capture();camSettings();},600);
   });
 }
-function markZoom(){[].forEach.call($('zm').children,function(b){b.classList.toggle('sel',+b.getAttribute('data-z')===camZoom);});}
+function markZoom(){vidXf();[].forEach.call($('zm').children,function(b){b.classList.toggle('sel',+b.getAttribute('data-z')===camZoom);});}
+function findWide(st){
+  if(facing!=='environment'||camDevice||!navigator.mediaDevices.enumerateDevices)return;
+  var cur=st.getVideoTracks()[0].getSettings().deviceId;
+  navigator.mediaDevices.enumerateDevices().then(function(l){
+    var n=function(d){var m=/\d+/.exec(d.label);return m?+m[0]:999;};
+    var o=l.filter(function(d){return d.kind==='videoinput'&&/back|rear|belakang/i.test(d.label)&&d.deviceId!==cur;}).sort(function(a,b){return n(a)-n(b);});
+    wideDev=o.length?o[0].deviceId:null;fitWide();
+  }).catch(function(){});
+}
 var wideZ=null;
 function fitWide(){
   var t=stream&&stream.getVideoTracks()[0];
   var c=t&&t.getCapabilities&&t.getCapabilities().zoom;
   wideZ=(c&&c.min<1)?c.min:null;
-  var b=$('zm').children[0];b.hidden=wideZ===null;
+  var b=$('zm').children[0];b.hidden=wideZ===null&&!wideDev;
   if(wideZ!==null){b.setAttribute('data-z',wideZ);b.textContent=(Math.round(wideZ*10)/10).toFixed(1).replace('.',',')+'x';}
 }
+function restartCam(){stopCam();startCam();}
 function setCamZoom(z){
+  if(wideDev&&wideZ===null){
+    if(z<1){
+      if(!camDevice){camDevice=wideDev;camZoom=z;hwZoom=null;digZoom=1;markZoom();restartCam();}
+      else{camZoom=z;markZoom();}
+      return;
+    }
+    if(camDevice){camDevice=null;camZoom=z;hwZoom=null;digZoom=1;markZoom();restartCam();return;}
+  }
   var t=stream&&stream.getVideoTracks()[0];if(!t)return;
   var c=t.getCapabilities&&t.getCapabilities().zoom;
   function digital(){
@@ -625,7 +646,7 @@ $('zm').addEventListener('touchstart',function(e){zmY=e.touches[0].clientY;},{pa
 $('zm').addEventListener('touchend',function(e){
   if(zmY===null)return;var dy=e.changedTouches[0].clientY-zmY;zmY=null;
   if(Math.abs(dy)<30)return;
-  var L=wideZ===null?[1,2]:[wideZ,1,2],i=L.indexOf(camZoom)+(dy>0?1:-1);
+  var L=(wideZ===null&&!wideDev)?[1,2]:[wideZ!==null?wideZ:0.6,1,2],i=L.indexOf(camZoom)+(dy>0?1:-1);
   if(L[i]!==undefined)setCamZoom(L[i]);
 });
 $('btnCam').addEventListener('click',function(){
