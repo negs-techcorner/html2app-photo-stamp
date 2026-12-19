@@ -60,6 +60,9 @@ public class MainActivity extends BridgeActivity {
         String last = log.getString("e", null);
         super.onCreate(state);
         bridge.getWebView().addJavascriptInterface(new Files(), "Android");
+        getOnBackPressedDispatcher().addCallback(this, new androidx.activity.OnBackPressedCallback(true) {
+            @Override public void handleOnBackPressed() { onBack(); }
+        });
         if (last != null) {
             log.edit().clear().apply();
             new android.app.AlertDialog.Builder(this).setTitle("Log force close")
@@ -126,6 +129,26 @@ public class MainActivity extends BridgeActivity {
                 .setPositiveButton(ok, (d, w) -> action.run())
                 .setNegativeButton("Keluar", (d, w) -> finish())
                 .show();
+    }
+
+    // Tombol kembali: beri kesempatan halaman menanganinya (window.__back), jika tidak minta konfirmasi keluar
+    private android.app.AlertDialog exitDialog;
+
+    private void onBack() {
+        if (gateDialog != null && gateDialog.isShowing()) return;
+        bridge.getWebView().evaluateJavascript(
+            "(function(){try{return !!(window.__back&&window.__back())}catch(e){return false}})()",
+            v -> { if (!"true".equals(v)) confirmExit(); });
+    }
+
+    private void confirmExit() {
+        if (exitDialog != null && exitDialog.isShowing()) return;
+        exitDialog = new android.app.AlertDialog.Builder(this)
+            .setTitle("Keluar aplikasi?")
+            .setMessage("Tekan Keluar untuk menutup aplikasi.")
+            .setPositiveButton("Keluar", (d, w) -> finish())
+            .setNegativeButton("Batal", null)
+            .show();
     }
 
     // Deteksi fake GPS: pantau apakah ada lokasi tiruan dalam 30 detik terakhir
